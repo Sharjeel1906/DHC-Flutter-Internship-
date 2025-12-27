@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+import 'providers/todo_provider.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => TodoProvider(),
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -25,46 +31,12 @@ class MyTodoApp extends StatefulWidget {
 }
 
 class _MyTodoAppState extends State<MyTodoApp> {
-  TextEditingController textCont = TextEditingController();
-  List<String> list = [];
+  final TextEditingController _textController = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    getdata();
-  }
-
-  Future<void> getdata() async {
-    var data = await SharedPreferences.getInstance();
-    var storedList = data.getStringList('my_todo_data');
-    if (storedList != null) {
-      setState(() {
-        list = storedList;
-      });
-    }
-  }
-
-  Future<void> save_data() async {
-    var data = await SharedPreferences.getInstance();
-    data.setStringList('my_todo_data', list);
-  }
-
-  void add_item() {
-    String text = textCont.text.trim();
-    if (text.isNotEmpty) {
-      setState(() {
-        list.add(text);
-        textCont.clear();
-      });
-      save_data();
-    }
-  }
-
-  void delete_item(int index) {
-    setState(() {
-      list.removeAt(index);
-    });
-    save_data();
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
   }
 
   @override
@@ -83,46 +55,62 @@ class _MyTodoAppState extends State<MyTodoApp> {
               children: [
                 Expanded(
                   child: TextField(
-                    controller: textCont,
+                    controller: _textController,
                     decoration: const InputDecoration(
                       labelText: 'Write Todo',
                       border: OutlineInputBorder(),
                     ),
+                    onSubmitted: (value) {
+                      Provider.of<TodoProvider>(context, listen: false)
+                          .addTodo(value);
+                      _textController.clear();
+                    },
                   ),
                 ),
                 const SizedBox(width: 10),
                 ElevatedButton(
-                  onPressed: add_item,
+                  onPressed: () {
+                    Provider.of<TodoProvider>(context, listen: false)
+                        .addTodo(_textController.text);
+                    _textController.clear();
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.purple,
                   ),
-                  child: const Text('Add',style: TextStyle(color: Colors.white),),
+                  child: const Text(
+                    'Add',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ],
             ),
           ),
           Expanded(
-            child: list.isEmpty
-                ? const Center(
-              child: Text(
-                'No items',
-                style: TextStyle(fontSize: 18),
-              ),
-            )
-                : ListView.builder(
-              itemCount: list.length,
-              itemBuilder: (context, index) {
-                return Card(
-                  margin: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 5),
-                  child: ListTile(
-                    title: Text(list[index]),
-                    trailing: IconButton(
-                      icon:
-                      const Icon(Icons.delete, color: Colors.red),
-                      onPressed: () => delete_item(index),
+            child: Consumer<TodoProvider>(
+              builder: (context, provider, child) {
+                if (provider.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No items',
+                      style: TextStyle(fontSize: 18),
                     ),
-                  ),
+                  );
+                }
+                return ListView.builder(
+                  itemCount: provider.todos.length,
+                  itemBuilder: (context, index) {
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      child: ListTile(
+                        title: Text(provider.todos[index]),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => provider.deleteTodo(index),
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
